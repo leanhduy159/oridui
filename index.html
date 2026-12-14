@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>ScreenBuddy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8ede9;--card:#fff;--ink:#14231f;--mute:#5d6e68;--line:#cfd8d3;--acc:#f2b01e;--ok:#2f8f5b;--bad:#c4412b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1513;--card:#17231f;--ink:#e6efe9;--mute:#8da39a;--line:#28382f}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;display:flex;justify-content:center}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{width:100%;max-width:430px;height:100dvh;max-height:900px;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
+@media(min-width:700px){#app{height:min(100dvh - 32px,860px);border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--bg)}}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px}
+header h1{font-size:17px;margin:0;flex:1;font-weight:700;letter-spacing:-.01em}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-weight:500}
+.pill b{color:var(--ink)} .pill span{color:var(--mute)}
+.bar{display:flex;align-items:center;gap:10px;padding:0 14px 10px}
+.frame{width:64px;height:40px;position:relative;flex:none;background:var(--card);border-radius:4px}
+.frame img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:none}
+.frame::before,.frame::after{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--ink);opacity:.7}
+.frame::before{top:-3px;left:-3px;border-right:0;border-bottom:0}
+.frame::after{bottom:-3px;right:-3px;border-left:0;border-top:0}
+.bar .grow{flex:1;min-width:0}
+#status{font-weight:700;display:flex;align-items:center;gap:6px}
+#status i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+[data-state=listening] #status i{background:var(--bad);animation:pulse 1s infinite}
+[data-state=thinking] #status i,[data-state=capturing] #status i{background:var(--acc);animation:pulse .7s infinite}
+[data-state=speaking] #status i{background:var(--ok);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.7);opacity:.5}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#shareState{color:var(--mute);font-size:13px}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-weight:500}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+#handsBtn{width:100%}
+#handsBtn.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+#log{flex:1;overflow-y:auto;padding:6px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .tr{color:var(--mute);font-size:13px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.msg .tr:empty{display:none}
+.msg.err{align-self:center;background:transparent;border:1px solid var(--bad);color:var(--bad);font-size:14px}
+#empty{margin:auto 0;padding:6px 2px}
+#empty h2{font-size:20px;margin:0 0 10px}
+#empty li{margin:8px 0;display:flex;gap:10px;align-items:center}
+#empty li::before{content:"";width:18px;height:18px;border:2px solid var(--line);border-radius:50%;flex:none}
+#empty li.done::before{background:var(--ok);border-color:var(--ok)}
+#empty small{color:var(--mute);display:block;margin-top:12px}
+#empty ol{list-style:none;padding:0;margin:0}
+footer{padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);background:var(--bg)}
+#live{min-height:20px;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px}
+#ptt{height:64px;border-radius:32px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;touch-action:none;user-select:none;box-shadow:0 0 0 0 var(--acc);transition:box-shadow .15s,background .15s}
+[data-state=listening] #ptt{background:var(--bad);color:#fff;box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 55%,transparent)}
+dialog{border:0;border-radius:20px;padding:0;width:min(400px,94vw);background:var(--card);color:var(--ink);max-height:90dvh}
+dialog::backdrop{background:#0008}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:12px}
+dialog h2{margin:0;font-size:18px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:500;font-size:14px}
+label.inline{flex-direction:row;align-items:center;gap:8px}
+dialog input[type=password],dialog input[type=text],dialog select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px}
+dialog a{color:var(--ink)}
+.note{color:var(--mute);font-size:13px;font-weight:400}
+#toast{position:absolute;left:14px;right:14px;top:60px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;z-index:9}
+</style>
+</head>
+<body data-state="idle">
+<div id="app">
+  <header>
+    <h1 id="appName">ScreenBuddy</h1>
+    <button class="pill" id="langBtn" title="Vietnamese / English"><b id="lv">VI</b> <span>/ EN</span></button>
+    <button class="pill" id="setBtn" data-i18n="settings" aria-label="Settings"></button>
+  </header>
+  <div class="bar">
+    <div class="frame"><img id="thumb" alt=""></div>
+    <div class="grow"><div id="status"><i></i><span id="stText"></span></div><div id="shareState"></div></div>
+    <button class="btn" id="shareBtn"></button>
+  </div>
+  <div id="toast" role="status"></div>
+  <div id="log">
+    <div id="empty">
+      <h2 data-i18n="startTitle"></h2>
+      <ol><li id="s1" data-i18n="s1"></li><li id="s2" data-i18n="s2"></li><li id="s3" data-i18n="s3"></li></ol>
+      <small data-i18n="tip"></small>
+      <small data-i18n="privacy"></small>
+    </div>
+  </div>
+  <footer>
+    <div id="live"></div>
+    <div class="row"><input id="txt" data-ph="ph" autocomplete="off"><button class="btn ghost" id="send" data-i18n="send"></button></div>
+    <button class="btn ghost" id="handsBtn"></button>
+    <button id="ptt"></button>
+  </footer>
+</div>
+<video id="vid" muted playsinline style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+<canvas id="cv" hidden></canvas>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 data-i18n="settings"></h2>
+    <label><span data-i18n="key"></span><input type="password" id="f_key" autocomplete="off" placeholder="AIza..."><span class="note"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-i18n="getKey"></a> · <span data-i18n="keyNote"></span></span></label>
+    <label><span data-i18n="provider"></span><select id="f_provider"></select></label>
+    <label><span data-i18n="model"></span><input type="text" id="f_model"><span class="note" data-i18n="modelNote"></span></label>
+    <label><span data-i18n="mode"></span><select id="f_mode"></select></label>
+    <label><span data-i18n="ctx"></span><input type="text" id="f_ctx"></label>
+    <label><span data-i18n="stt"></span><select id="f_stt"><option value="vi-VN">Tiếng Việt</option><option value="en-US">English</option></select></label>
+    <label><span data-i18n="reply"></span><select id="f_reply"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+    <label class="inline"><input type="checkbox" id="f_bi"><span data-i18n="bi"></span></label>
+    <label class="inline"><input type="checkbox" id="f_speak"><span data-i18n="speak"></span></label>
+    <label><span data-i18n="voice"></span><select id="f_voice"></select></label>
+    <button class="btn ghost" type="button" id="vTest" data-i18n="test"></button>
+    <label><span data-i18n="rate"></span><input type="range" id="f_rate" min="0.7" max="1.5" step="0.1"></label>
+    <div class="row"><button class="btn ghost" type="button" id="clrHist" data-i18n="clrHist"></button><button class="btn ghost" type="button" id="clrKey" data-i18n="clrKey"></button></div>
+    <button class="btn" value="ok" data-i18n="done"></button>
+  </form>
+</dialog>
+
+<script>
+/* ============ CONFIG ============ */
+const APP_NAME='ScreenBuddy';           // đổi tên sản phẩm ở đây
+const LS='screenbuddy:';
+const DEFAULTS={key:'',provider:'gemini',model:'gemini-3.5-flash-lite',mode:'general',ctx:'',ui:'vi',stt:'vi-VN',reply:'vi',bi:false,speak:true,rate:1,voice:''};
+const $=id=>document.getElementById(id);
+let cfg={...DEFAULTS};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS+'cfg')||'{}'))}catch{}
+if(cfg.model==='gemini-2.5-flash')cfg.model=DEFAULTS.model;   // model cũ đã ngừng hỗ trợ
+const save=()=>{try{localStorage.setItem(LS+'cfg',JSON.stringify(cfg))}catch{}};
+
+/* ============ i18n ============ */
+const I={
+vi:{settings:'Cài đặt',share:'Chia sẻ màn hình',sharing:'Đang chia sẻ',stopShare:'Dừng',noShare:'Chưa chia sẻ màn hình',hold:'Giữ để nói (hoặc phím Space)',ph:'Hoặc gõ câu hỏi…',send:'Gửi',
+hands:'Rảnh tay: tắt',handsOn:'Rảnh tay: BẬT (bấm để tắt)',voice:'Giọng đọc',test:'Thử giọng',autoV:'Tự chọn',
+st_idle:'Sẵn sàng',st_listening:'Đang nghe',st_capturing:'Đang chụp',st_thinking:'Đang nghĩ',st_speaking:'Đang nói',
+startTitle:'Bắt đầu trong 3 bước',s1:'Dán API key Gemini ở Cài đặt',s2:'Chia sẻ cửa sổ bạn muốn AI nhìn',s3:'Giữ nút nói (hoặc bật Rảnh tay) và hỏi',
+tip:'Màn hình bị đen? Chuyển game/ứng dụng sang chế độ cửa sổ hoặc Borderless. Bật Rảnh tay thì nên đeo tai nghe.',privacy:'Khi bạn hỏi, ảnh màn hình được gửi tới Google. Không chia sẻ cửa sổ chứa thông tin riêng tư.',
+key:'Gemini API key',getKey:'Lấy key miễn phí',keyNote:'Lưu trên máy bạn, không gửi đi đâu ngoài Google.',provider:'Nhà cung cấp AI',model:'Model',modelNote:'Nếu lỗi 404, đổi tên model theo tài liệu Gemini mới nhất.',
+mode:'Chế độ',ctx:'Ngữ cảnh (tên game, môn học, dự án…)',stt:'Ngôn ngữ bạn nói',reply:'Ngôn ngữ AI trả lời',bi:'Hiện thêm bản dịch',speak:'AI đọc thành tiếng',rate:'Tốc độ đọc',clrHist:'Xóa lịch sử',clrKey:'Xóa key',done:'Xong',
+m_general:'Đa dụng',m_game:'Bạn chơi game',m_study:'Gia sư học tập',m_work:'Trợ lý công việc',soon:'(sắp có)',
+e_nokey:'Chưa có API key. Mở Cài đặt và dán key Gemini.',e_key:'Key bị từ chối. Kiểm tra key hoặc giới hạn referrer trong Google AI Studio.',e_model:'Không tìm thấy model. Đổi tên model trong Cài đặt.',e_rate:'Đã quá giới hạn lượt hỏi. Đợi một chút rồi thử lại.',e_net:'Lỗi mạng hoặc máy chủ. Kiểm tra kết nối rồi thử lại.',e_empty:'AI không trả lời (có thể bị bộ lọc an toàn chặn). Thử hỏi cách khác.',e_mic:'Micro bị chặn. Cho phép micro trong thanh địa chỉ, hoặc gõ chữ.',e_nostt:'Trình duyệt không hỗ trợ nhận giọng nói. Dùng Chrome/Edge hoặc gõ chữ.',e_noshare:'Không chia sẻ được màn hình (bạn đã hủy hoặc trình duyệt không hỗ trợ).',e_timeout:'AI phản hồi quá lâu. Thử lại.',e_nospeech:'Không nghe thấy gì. Giữ nút và nói lại.',e_nodisp:'Trình duyệt này không hỗ trợ chia sẻ màn hình. Dùng Chrome/Edge trên máy tính.',e_novoice:'Máy chưa có giọng tiếng Việt. Hãy mở bằng Microsoft Edge (có giọng HoaiMy) hoặc cài giọng Việt trong Cài đặt Windows.',ended:'Đã dừng chia sẻ màn hình.',nov:'(Chưa chia sẻ màn hình: AI chỉ nghe chữ của bạn.)'},
+en:{settings:'Settings',share:'Share screen',sharing:'Sharing',stopShare:'Stop',noShare:'Screen not shared',hold:'Hold to talk (or Space)',ph:'Or type a question…',send:'Send',
+hands:'Hands-free: off',handsOn:'Hands-free: ON (tap to stop)',voice:'Voice',test:'Test voice',autoV:'Auto',
+st_idle:'Ready',st_listening:'Listening',st_capturing:'Capturing',st_thinking:'Thinking',st_speaking:'Speaking',
+startTitle:'Start in 3 steps',s1:'Paste your Gemini API key in Settings',s2:'Share the window you want the AI to see',s3:'Hold the talk button (or turn on Hands-free) and ask',
+tip:'Screen is black? Switch the game or app to windowed or borderless mode. Use headphones with Hands-free.',privacy:'When you ask, a screenshot is sent to Google. Do not share windows with private data.',
+key:'Gemini API key',getKey:'Get a free key',keyNote:'Stored on your device, sent only to Google.',provider:'AI provider',model:'Model',modelNote:'On a 404 error, update the model name from the latest Gemini docs.',
+mode:'Mode',ctx:'Context (game, subject, project…)',stt:'Language you speak',reply:'AI reply language',bi:'Also show a translation',speak:'AI speaks aloud',rate:'Speech speed',clrHist:'Clear history',clrKey:'Remove key',done:'Done',
+m_general:'General',m_game:'Gaming buddy',m_study:'Study tutor',m_work:'Work assistant',soon:'(soon)',
+e_nokey:'No API key yet. Open Settings and paste your Gemini key.',e_key:'Key rejected. Check the key or referrer limits in Google AI Studio.',e_model:'Model not found. Change the model name in Settings.',e_rate:'Rate limit reached. Wait a moment and retry.',e_net:'Network or server error. Check your connection and retry.',e_empty:'No answer (possibly blocked by safety filters). Try rephrasing.',e_mic:'Microphone blocked. Allow it in the address bar, or type instead.',e_nostt:'This browser has no speech recognition. Use Chrome/Edge or type.',e_noshare:'Could not share the screen (cancelled or unsupported).',e_timeout:'The AI took too long. Retry.',e_nospeech:'Heard nothing. Hold the button and speak again.',e_nodisp:'This browser cannot share the screen. Use Chrome/Edge on a computer.',e_novoice:'No voice found for this language. Try Microsoft Edge or install a voice in Windows settings.',ended:'Screen sharing stopped.',nov:'(Screen not shared: the AI only gets your text.)'}};
+const t=k=>I[cfg.ui][k]||k;
+function applyI18n(){
+  document.documentElement.lang=cfg.ui;$('lv').textContent=cfg.ui.toUpperCase();
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  $('ptt').textContent=t('hold');$('stText').textContent=t('st_'+S.state);
+  const mo=$('f_mode');const cur=cfg.mode;mo.innerHTML='';
+  Object.keys(MODES).forEach(k=>mo.add(new Option(t('m_'+k),k)));mo.value=cur;
+  updateShare();updateSteps();paintHands();fillVoices();
+}
+
+/* ============ AI PROVIDERS (thêm AI khác = thêm 1 mục ở đây) ============ */
+async function* geminiStream(c,sys,hist,text,img,signal){
+  const parts=[{text}];if(img)parts.push({inline_data:{mime_type:'image/jpeg',data:img}});
+  const body={systemInstruction:{parts:[{text:sys}]},contents:[...hist,{role:'user',parts}]};
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:streamGenerateContent?alt=sse`,
+    {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(body),signal});
+  if(!r.ok)throw{status:r.status};
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+      if(line.startsWith('data:')){try{const j=JSON.parse(line.slice(5));
+        const tx=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(tx)yield tx}catch{}}}}
+}
+const PROVIDERS={gemini:{label:'Google Gemini',stream:geminiStream}
+  /* openai:{label:'OpenAI',stream:openaiStream}, claude:{...} — làm sau, cùng chữ ký hàm */};
+const SOON=['OpenAI','Claude','Local (Ollama)'];
+
+/* ============ MODES ============ */
+const MODES={
+  general:'a helpful all-purpose assistant',
+  game:'a friendly gaming buddy who gives tips, spots details on screen and never spoils the story unless asked',
+  study:'a patient tutor who explains step by step and guides the user to the answer',
+  work:'a sharp work assistant for documents, spreadsheets, code and email'};
+function systemPrompt(){
+  const L=n=>n==='vi'?'Vietnamese':'English',other=cfg.reply==='vi'?'English':'Vietnamese';
+  return `You are ${MODES[cfg.mode]}. ${cfg.ctx?`Context from the user: ${cfg.ctx}. `:''}The user may attach a screenshot of their screen with each message. Reply in ${L(cfg.reply)}. Keep answers to 1-3 short sentences unless asked for more. Plain text only, no markdown, no emoji, because the reply is read aloud. If the screenshot is black or unclear, say so.`+
+  (cfg.bi?` After your answer write ||| and then a ${other} translation of it.`:'');
+}
+
+/* ============ STATE (FSM) ============ */
+const S={state:'idle',turn:0,abort:null,history:[],stream:null,rec:null,frame:null,q:0,done:true,hands:false};
+function setState(s){
+  S.state=s;document.body.dataset.state=s;$('stText').textContent=t('st_'+s);
+  // chế độ rảnh tay: về trạng thái rảnh thì tự nghe tiếp
+  if(s==='idle'&&S.hands)setTimeout(()=>{if(S.hands&&S.state==='idle'&&!S.rec&&!dlg.open)startTalk()},700);
+}
+function toast(k,ms=4500){const e=$('toast');e.textContent=t(k);e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms)}
+function cancelAll(){S.turn++;try{S.abort&&S.abort.abort()}catch{};S.abort=null;speechSynthesis.cancel();if(S.rec){S.rec.onend=null;try{S.rec.abort()}catch{};S.rec=null}S.q=0;$('live').textContent=''}
+
+/* ============ LOG ============ */
+function add(role,text,cls){hideEmpty();const d=document.createElement('div');d.className='msg '+role+(cls?' '+cls:'');
+  if(role==='ai'){d.innerHTML='<div class="m"></div><div class="tr"></div>'}else d.textContent=text;
+  $('log').appendChild(d);scroll();return d}
+function scroll(){const l=$('log');l.scrollTop=l.scrollHeight}
+function hideEmpty(){const e=$('empty');if(e)e.style.display='none'}
+function fail(k){setState('idle');add('err',t(k),'err');}
+function mapErr(e){if(e.name==='AbortError')return S.timedOut?'e_timeout':null;
+  const s=e.status;if(s===400||s===401||s===403)return'e_key';if(s===404)return'e_model';if(s===429)return'e_rate';return'e_net'}
+
+/* ============ SCREEN CAPTURE ============ */
+const vid=$('vid'),cv=$('cv');
+function updateShare(){const on=!!S.stream;$('shareBtn').textContent=on?t('stopShare'):t('share');$('shareState').textContent=on?t('sharing'):t('noShare');
+  $('s2').classList.toggle('done',on)}
+async function toggleShare(){
+  if(S.stream){S.stream.getTracks().forEach(x=>x.stop());endShare(false);return}
+  if(!navigator.mediaDevices?.getDisplayMedia){toast('e_nodisp');return}
+  try{const st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
+    S.stream=st;vid.srcObject=st;await vid.play();
+    st.getVideoTracks()[0].addEventListener('ended',()=>endShare(true));updateShare();
+  }catch{toast('e_noshare')}
+}
+function endShare(notify){S.stream=null;vid.srcObject=null;$('thumb').style.display='none';updateShare();if(notify)toast('ended')}
+function grab(){
+  if(!S.stream||!vid.videoWidth)return null;
+  const k=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight));
+  cv.width=Math.round(vid.videoWidth*k);cv.height=Math.round(vid.videoHeight*k);
+  cv.getContext('2d').drawImage(vid,0,0,cv.width,cv.height);
+  const url=cv.toDataURL('image/jpeg',.7);const th=$('thumb');th.src=url;th.style.display='block';
+  return url.split(',')[1];
+}
+
+/* ============ SPEECH OUT ============ */
+function fillVoices(){
+  const sel=$('f_voice'),lang=dlg.open?$('f_reply').value:cfg.reply;
+  sel.innerHTML='';sel.add(new Option(t('autoV'),''));
+  speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(lang)).forEach(v=>sel.add(new Option(v.name,v.voiceURI)));
+  sel.value=cfg.voice||'';
+}
+speechSynthesis.addEventListener('voiceschanged',fillVoices);
+function speak(txt,id){
+  if(!cfg.speak||id!==S.turn)return;
+  const clean=txt.replace(/[*_`#>|]/g,'').replace(/\p{Extended_Pictographic}/gu,'').trim();if(!clean)return;
+  const lg=cfg.reply==='vi'?'vi-VN':'en-US',all=speechSynthesis.getVoices();
+  const v=all.find(x=>x.voiceURI===cfg.voice)||all.find(x=>x.lang.replace('_','-').toLowerCase().startsWith(lg.slice(0,2)));
+  if(!v&&all.length&&!speak.warned){speak.warned=1;toast('e_novoice',9000)}
+  const u=new SpeechSynthesisUtterance(clean);u.lang=lg;u.rate=cfg.rate;if(v)u.voice=v;
+  S.q++;setState('speaking');
+  u.onend=u.onerror=()=>{if(id!==S.turn)return;S.q=Math.max(0,S.q-1);if(S.q===0&&S.done)setState('idle')};
+  speechSynthesis.speak(u);
+}
+
+/* ============ ASK (một lượt) ============ */
+async function ask(text,img){
+  text=text.trim();if(!text)return;
+  if(!cfg.key){S.hands=false;paintHands();setState('idle');openSettings();toast('e_nokey');return}
+  const id=S.turn;S.done=false;
+  add('me',text);
+  if(!img&&!S.stream)add('err',t('nov'),'err');
+  setState('thinking');
+  const bubble=add('ai','');const mEl=bubble.querySelector('.m'),tEl=bubble.querySelector('.tr');
+  S.abort=new AbortController();S.timedOut=false;
+  let to=setTimeout(()=>{S.timedOut=true;S.abort.abort()},30000);
+  let full='',spoken=0,main='';
+  try{
+    const prov=PROVIDERS[cfg.provider]||PROVIDERS.gemini;
+    for await(const ch of prov.stream(cfg,systemPrompt(),S.history,text,img,S.abort.signal)){
+      clearTimeout(to);if(id!==S.turn)return;
+      full+=ch;const p=full.split('|||');main=p[0].replace(/\|+$/,'');
+      mEl.textContent=main.trim();tEl.textContent=(p[1]||'').trim();scroll();
+      const rest=main.slice(spoken);const re=/[^.!?\n]+[.!?\n]+\s*/g;let x,last=0;
+      while((x=re.exec(rest))){speak(x[0],id);last=re.lastIndex}spoken+=last;
+    }
+    clearTimeout(to);if(id!==S.turn)return;
+    if(!full.trim()){bubble.remove();S.done=true;fail('e_empty');return}
+    speak(main.slice(spoken),id);S.done=true;
+    S.history.push({role:'user',parts:[{text}]},{role:'model',parts:[{text:main.trim()}]});
+    S.history=S.history.slice(-8);
+    if(S.q===0)setState('idle');
+  }catch(e){
+    clearTimeout(to);if(id!==S.turn&&!S.timedOut)return;
+    const k=mapErr(e);bubble.remove();S.done=true;if(k)fail(k);else setState('idle');
+  }
+}
+
+/* ============ SPEECH IN (giữ để nói + rảnh tay) ============ */
+function startTalk(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('e_nostt');S.hands=false;paintHands();return}
+  if(S.state==='listening')return;
+  cancelAll();S.frame=S.hands?null:grab();     // giữ nút: chụp ngay; rảnh tay: chụp khi bắt đầu có tiếng
+  const id=S.turn,r=new SR();r.lang=cfg.stt;r.interimResults=true;r.continuous=!S.hands;
+  let fin='',tmp='',bad=false;
+  r.onresult=e=>{if(!S.frame)S.frame=grab();fin='';tmp='';for(const x of e.results){if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}$('live').textContent=fin+tmp};
+  r.onerror=e=>{if(/not-allowed|service-not-allowed/.test(e.error)){bad=true;S.hands=false;paintHands();toast('e_mic')}};
+  r.onend=()=>{if(id!==S.turn)return;S.rec=null;$('live').textContent='';const tx=(fin||tmp).trim();
+    if(tx)ask(tx,S.frame);else{setState('idle');if(!bad&&!S.hands)toast('e_nospeech',2500)}};
+  S.rec=r;setState('listening');
+  try{r.start()}catch{setState('idle')}
+}
+const stopTalk=()=>{if(S.rec)try{S.rec.stop()}catch{}};
+const ptt=$('ptt');
+ptt.addEventListener('pointerdown',e=>{ptt.setPointerCapture(e.pointerId);startTalk()});
+ptt.addEventListener('pointerup',stopTalk);ptt.addEventListener('pointercancel',stopTalk);
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)&&!$('dlg').open){e.preventDefault();startTalk()}});
+addEventListener('keyup',e=>{if(e.code==='Space')stopTalk()});
+
+function paintHands(){const b=$('handsBtn');b.textContent=t(S.hands?'handsOn':'hands');b.classList.toggle('on',S.hands)}
+$('handsBtn').onclick=()=>{
+  S.hands=!S.hands;paintHands();
+  if(S.hands){if(S.state==='idle')startTalk()}
+  else if(S.state==='listening'){cancelAll();setState('idle')}
+};
+
+/* ============ TEXT INPUT ============ */
+function sendText(){const v=$('txt').value;if(!v.trim())return;$('txt').value='';cancelAll();ask(v,grab())}
+$('send').onclick=sendText;$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')sendText()});
+
+/* ============ SETTINGS ============ */
+const dlg=$('dlg');
+function openSettings(){
+  $('f_key').value=cfg.key;$('f_model').value=cfg.model;$('f_mode').value=cfg.mode;$('f_ctx').value=cfg.ctx;
+  $('f_stt').value=cfg.stt;$('f_reply').value=cfg.reply;$('f_bi').checked=cfg.bi;$('f_speak').checked=cfg.speak;$('f_rate').value=cfg.rate;
+  const p=$('f_provider');p.innerHTML='';Object.entries(PROVIDERS).forEach(([k,v])=>p.add(new Option(v.label,k)));
+  SOON.forEach(n=>{const o=new Option(n+' '+t('soon'),'');o.disabled=true;p.add(o)});p.value=cfg.provider;
+  if(!dlg.open)dlg.showModal();
+  fillVoices();
+}
+$('f_reply').addEventListener('change',fillVoices);
+dlg.addEventListener('close',()=>{
+  Object.assign(cfg,{key:$('f_key').value.trim(),provider:$('f_provider').value||'gemini',model:$('f_model').value.trim()||DEFAULTS.model,mode:$('f_mode').value,ctx:$('f_ctx').value.trim(),
+    stt:$('f_stt').value,reply:$('f_reply').value,bi:$('f_bi').checked,speak:$('f_speak').checked,rate:+$('f_rate').value,voice:$('f_voice').value});
+  save();updateSteps();
+  if(S.hands&&S.state==='idle')startTalk();
+});
+$('vTest').onclick=()=>{
+  cfg.reply=$('f_reply').value;cfg.voice=$('f_voice').value;cfg.rate=+$('f_rate').value;cfg.speak=true;
+  cancelAll();S.done=true;
+  speak(cfg.reply==='vi'?'Xin chào, bạn nghe rõ mình không?':'Hello, can you hear me?',S.turn);
+};
+$('clrHist').onclick=()=>{cancelAll();S.history=[];setState('idle');$('log').querySelectorAll('.msg').forEach(m=>m.remove());$('empty').style.display='';dlg.close()};
+$('clrKey').onclick=()=>{cfg.key='';$('f_key').value='';save();updateSteps()};
+$('setBtn').onclick=openSettings;
+$('langBtn').onclick=()=>{cfg.ui=cfg.ui==='vi'?'en':'vi';cfg.stt=cfg.ui==='vi'?'vi-VN':'en-US';cfg.reply=cfg.ui;cfg.voice='';save();applyI18n()};
+$('shareBtn').onclick=toggleShare;
+function updateSteps(){$('s1').classList.toggle('done',!!cfg.key)}
+
+/* ============ INIT ============ */
+document.title=APP_NAME;$('appName').textContent=APP_NAME;
+applyI18n();
+if(!navigator.mediaDevices?.getDisplayMedia)setTimeout(()=>toast('e_nodisp'),600);
+</script>
+</body>
+</html>
