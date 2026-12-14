@@ -19,6 +19,7 @@ button{cursor:pointer}
 @media(min-width:700px){#app{height:min(100dvh - 32px,860px);border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--bg)}}
 header{display:flex;align-items:center;gap:8px;padding:12px 14px}
 header h1{font-size:17px;margin:0;flex:1;font-weight:700;letter-spacing:-.01em}
+.ver{font-size:11px;color:var(--mute);font-weight:400}
 .pill{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-weight:500}
 .pill b{color:var(--ink)} .pill span{color:var(--mute)}
 .bar{display:flex;align-items:center;gap:10px;padding:0 14px 10px}
@@ -75,7 +76,7 @@ dialog a{color:var(--ink)}
 <body data-state="idle">
 <div id="app">
   <header>
-    <h1 id="appName">ScreenBuddy</h1>
+    <h1><span id="appName">ScreenBuddy</span> <span id="ver" class="ver"></span></h1>
     <button class="pill" id="langBtn" title="Vietnamese / English"><b id="lv">VI</b> <span>/ EN</span></button>
     <button class="pill" id="setBtn" data-i18n="settings" aria-label="Settings"></button>
   </header>
@@ -115,7 +116,8 @@ dialog a{color:var(--ink)}
     <label><span data-i18n="reply"></span><select id="f_reply"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
     <label class="inline"><input type="checkbox" id="f_bi"><span data-i18n="bi"></span></label>
     <label class="inline"><input type="checkbox" id="f_speak"><span data-i18n="speak"></span></label>
-    <label><span data-i18n="voice"></span><select id="f_voice"></select></label>
+    <label class="inline"><input type="checkbox" id="f_gtts"><span data-i18n="gv"></span></label>
+    <label><span data-i18n="voice"></span><select id="f_voice"></select><span class="note" id="vInfo"></span></label>
     <button class="btn ghost" type="button" id="vTest" data-i18n="test"></button>
     <label><span data-i18n="rate"></span><input type="range" id="f_rate" min="0.7" max="1.5" step="0.1"></label>
     <div class="row"><button class="btn ghost" type="button" id="clrHist" data-i18n="clrHist"></button><button class="btn ghost" type="button" id="clrKey" data-i18n="clrKey"></button></div>
@@ -125,35 +127,39 @@ dialog a{color:var(--ink)}
 
 <script>
 /* ============ CONFIG ============ */
-const APP_NAME='ScreenBuddy';           // đổi tên sản phẩm ở đây
+const APP_NAME='ScreenBuddy', APP_VER='v1.3';
 const LS='screenbuddy:';
-const DEFAULTS={key:'',provider:'gemini',model:'gemini-3.5-flash-lite',mode:'general',ctx:'',ui:'vi',stt:'vi-VN',reply:'vi',bi:false,speak:true,rate:1,voice:''};
+const DEFAULTS={key:'',provider:'gemini',model:'gemini-3.5-flash-lite',mode:'general',ctx:'',ui:'vi',stt:'vi-VN',reply:'vi',bi:false,speak:true,gtts:true,rate:1,voice:''};
+const TTS_MODELS=['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+const TTS_VOICE='Kore';
 const $=id=>document.getElementById(id);
 let cfg={...DEFAULTS};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS+'cfg')||'{}'))}catch{}
-if(cfg.model==='gemini-2.5-flash')cfg.model=DEFAULTS.model;   // model cũ đã ngừng hỗ trợ
+if(cfg.model==='gemini-2.5-flash')cfg.model=DEFAULTS.model;
 const save=()=>{try{localStorage.setItem(LS+'cfg',JSON.stringify(cfg))}catch{}};
 
 /* ============ i18n ============ */
 const I={
 vi:{settings:'Cài đặt',share:'Chia sẻ màn hình',sharing:'Đang chia sẻ',stopShare:'Dừng',noShare:'Chưa chia sẻ màn hình',hold:'Giữ để nói (hoặc phím Space)',ph:'Hoặc gõ câu hỏi…',send:'Gửi',
-hands:'Rảnh tay: tắt',handsOn:'Rảnh tay: BẬT (bấm để tắt)',voice:'Giọng đọc',test:'Thử giọng',autoV:'Tự chọn',
+hands:'Rảnh tay: tắt',handsOn:'Rảnh tay: BẬT (bấm để tắt)',voice:'Giọng đọc của máy',test:'Thử giọng',autoV:'Tự chọn',gv:'Dùng giọng AI của Google (có tiếng Việt)',vcount:'Số giọng phù hợp có trên máy: ',
 st_idle:'Sẵn sàng',st_listening:'Đang nghe',st_capturing:'Đang chụp',st_thinking:'Đang nghĩ',st_speaking:'Đang nói',
 startTitle:'Bắt đầu trong 3 bước',s1:'Dán API key Gemini ở Cài đặt',s2:'Chia sẻ cửa sổ bạn muốn AI nhìn',s3:'Giữ nút nói (hoặc bật Rảnh tay) và hỏi',
 tip:'Màn hình bị đen? Chuyển game/ứng dụng sang chế độ cửa sổ hoặc Borderless. Bật Rảnh tay thì nên đeo tai nghe.',privacy:'Khi bạn hỏi, ảnh màn hình được gửi tới Google. Không chia sẻ cửa sổ chứa thông tin riêng tư.',
 key:'Gemini API key',getKey:'Lấy key miễn phí',keyNote:'Lưu trên máy bạn, không gửi đi đâu ngoài Google.',provider:'Nhà cung cấp AI',model:'Model',modelNote:'Nếu lỗi 404, đổi tên model theo tài liệu Gemini mới nhất.',
 mode:'Chế độ',ctx:'Ngữ cảnh (tên game, môn học, dự án…)',stt:'Ngôn ngữ bạn nói',reply:'Ngôn ngữ AI trả lời',bi:'Hiện thêm bản dịch',speak:'AI đọc thành tiếng',rate:'Tốc độ đọc',clrHist:'Xóa lịch sử',clrKey:'Xóa key',done:'Xong',
 m_general:'Đa dụng',m_game:'Bạn chơi game',m_study:'Gia sư học tập',m_work:'Trợ lý công việc',soon:'(sắp có)',
-e_nokey:'Chưa có API key. Mở Cài đặt và dán key Gemini.',e_key:'Key bị từ chối. Kiểm tra key hoặc giới hạn referrer trong Google AI Studio.',e_model:'Không tìm thấy model. Đổi tên model trong Cài đặt.',e_rate:'Đã quá giới hạn lượt hỏi. Đợi một chút rồi thử lại.',e_net:'Lỗi mạng hoặc máy chủ. Kiểm tra kết nối rồi thử lại.',e_empty:'AI không trả lời (có thể bị bộ lọc an toàn chặn). Thử hỏi cách khác.',e_mic:'Micro bị chặn. Cho phép micro trong thanh địa chỉ, hoặc gõ chữ.',e_nostt:'Trình duyệt không hỗ trợ nhận giọng nói. Dùng Chrome/Edge hoặc gõ chữ.',e_noshare:'Không chia sẻ được màn hình (bạn đã hủy hoặc trình duyệt không hỗ trợ).',e_timeout:'AI phản hồi quá lâu. Thử lại.',e_nospeech:'Không nghe thấy gì. Giữ nút và nói lại.',e_nodisp:'Trình duyệt này không hỗ trợ chia sẻ màn hình. Dùng Chrome/Edge trên máy tính.',e_novoice:'Máy chưa có giọng tiếng Việt. Hãy mở bằng Microsoft Edge (có giọng HoaiMy) hoặc cài giọng Việt trong Cài đặt Windows.',ended:'Đã dừng chia sẻ màn hình.',nov:'(Chưa chia sẻ màn hình: AI chỉ nghe chữ của bạn.)'},
+e_nokey:'Chưa có API key. Mở Cài đặt và dán key Gemini.',e_key:'Key bị từ chối. Kiểm tra key hoặc giới hạn referrer trong Google AI Studio.',e_model:'Không tìm thấy model. Đổi tên model trong Cài đặt.',e_rate:'Đã quá giới hạn lượt hỏi. Đợi một chút rồi thử lại.',e_net:'Lỗi mạng hoặc máy chủ. Kiểm tra kết nối rồi thử lại.',e_empty:'AI không trả lời (có thể bị bộ lọc an toàn chặn). Thử hỏi cách khác.',e_mic:'Micro bị chặn. Cho phép micro trong thanh địa chỉ, hoặc gõ chữ.',e_nostt:'Trình duyệt không hỗ trợ nhận giọng nói. Dùng Chrome/Edge hoặc gõ chữ.',e_noshare:'Không chia sẻ được màn hình (bạn đã hủy hoặc trình duyệt không hỗ trợ).',e_timeout:'AI phản hồi quá lâu. Thử lại.',e_nospeech:'Không nghe thấy gì. Giữ nút và nói lại.',e_nodisp:'Trình duyệt này không hỗ trợ chia sẻ màn hình. Dùng Chrome/Edge trên máy tính.',
+e_tts:'Giọng Google chưa dùng được (có thể hết lượt miễn phí). Chuyển sang giọng của máy.',e_novoice:'Máy chưa có giọng tiếng Việt nên app không đọc bằng giọng Anh. Bật "Dùng giọng AI của Google" trong Cài đặt, hoặc mở bằng Microsoft Edge (giọng HoaiMy/NamMinh).',ended:'Đã dừng chia sẻ màn hình.',nov:'(Chưa chia sẻ màn hình: AI chỉ nghe chữ của bạn.)'},
 en:{settings:'Settings',share:'Share screen',sharing:'Sharing',stopShare:'Stop',noShare:'Screen not shared',hold:'Hold to talk (or Space)',ph:'Or type a question…',send:'Send',
-hands:'Hands-free: off',handsOn:'Hands-free: ON (tap to stop)',voice:'Voice',test:'Test voice',autoV:'Auto',
+hands:'Hands-free: off',handsOn:'Hands-free: ON (tap to stop)',voice:'Device voice',test:'Test voice',autoV:'Auto',gv:'Use Google AI voice',vcount:'Matching voices on this device: ',
 st_idle:'Ready',st_listening:'Listening',st_capturing:'Capturing',st_thinking:'Thinking',st_speaking:'Speaking',
 startTitle:'Start in 3 steps',s1:'Paste your Gemini API key in Settings',s2:'Share the window you want the AI to see',s3:'Hold the talk button (or turn on Hands-free) and ask',
 tip:'Screen is black? Switch the game or app to windowed or borderless mode. Use headphones with Hands-free.',privacy:'When you ask, a screenshot is sent to Google. Do not share windows with private data.',
 key:'Gemini API key',getKey:'Get a free key',keyNote:'Stored on your device, sent only to Google.',provider:'AI provider',model:'Model',modelNote:'On a 404 error, update the model name from the latest Gemini docs.',
 mode:'Mode',ctx:'Context (game, subject, project…)',stt:'Language you speak',reply:'AI reply language',bi:'Also show a translation',speak:'AI speaks aloud',rate:'Speech speed',clrHist:'Clear history',clrKey:'Remove key',done:'Done',
 m_general:'General',m_game:'Gaming buddy',m_study:'Study tutor',m_work:'Work assistant',soon:'(soon)',
-e_nokey:'No API key yet. Open Settings and paste your Gemini key.',e_key:'Key rejected. Check the key or referrer limits in Google AI Studio.',e_model:'Model not found. Change the model name in Settings.',e_rate:'Rate limit reached. Wait a moment and retry.',e_net:'Network or server error. Check your connection and retry.',e_empty:'No answer (possibly blocked by safety filters). Try rephrasing.',e_mic:'Microphone blocked. Allow it in the address bar, or type instead.',e_nostt:'This browser has no speech recognition. Use Chrome/Edge or type.',e_noshare:'Could not share the screen (cancelled or unsupported).',e_timeout:'The AI took too long. Retry.',e_nospeech:'Heard nothing. Hold the button and speak again.',e_nodisp:'This browser cannot share the screen. Use Chrome/Edge on a computer.',e_novoice:'No voice found for this language. Try Microsoft Edge or install a voice in Windows settings.',ended:'Screen sharing stopped.',nov:'(Screen not shared: the AI only gets your text.)'}};
+e_nokey:'No API key yet. Open Settings and paste your Gemini key.',e_key:'Key rejected. Check the key or referrer limits in Google AI Studio.',e_model:'Model not found. Change the model name in Settings.',e_rate:'Rate limit reached. Wait a moment and retry.',e_net:'Network or server error. Check your connection and retry.',e_empty:'No answer (possibly blocked by safety filters). Try rephrasing.',e_mic:'Microphone blocked. Allow it in the address bar, or type instead.',e_nostt:'This browser has no speech recognition. Use Chrome/Edge or type.',e_noshare:'Could not share the screen (cancelled or unsupported).',e_timeout:'The AI took too long. Retry.',e_nospeech:'Heard nothing. Hold the button and speak again.',e_nodisp:'This browser cannot share the screen. Use Chrome/Edge on a computer.',
+e_tts:'Google voice unavailable (free quota?). Using the device voice.',e_novoice:'No voice installed for this language, so the app will not read it with another language. Turn on the Google AI voice in Settings, or use Microsoft Edge.',ended:'Screen sharing stopped.',nov:'(Screen not shared: the AI only gets your text.)'}};
 const t=k=>I[cfg.ui][k]||k;
 function applyI18n(){
   document.documentElement.lang=cfg.ui;$('lv').textContent=cfg.ui.toUpperCase();
@@ -165,7 +171,7 @@ function applyI18n(){
   updateShare();updateSteps();paintHands();fillVoices();
 }
 
-/* ============ AI PROVIDERS (thêm AI khác = thêm 1 mục ở đây) ============ */
+/* ============ AI PROVIDERS ============ */
 async function* geminiStream(c,sys,hist,text,img,signal){
   const parts=[{text}];if(img)parts.push({inline_data:{mime_type:'image/jpeg',data:img}});
   const body={systemInstruction:{parts:[{text:sys}]},contents:[...hist,{role:'user',parts}]};
@@ -178,31 +184,33 @@ async function* geminiStream(c,sys,hist,text,img,signal){
       if(line.startsWith('data:')){try{const j=JSON.parse(line.slice(5));
         const tx=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(tx)yield tx}catch{}}}}
 }
-const PROVIDERS={gemini:{label:'Google Gemini',stream:geminiStream}
-  /* openai:{label:'OpenAI',stream:openaiStream}, claude:{...} — làm sau, cùng chữ ký hàm */};
+const PROVIDERS={gemini:{label:'Google Gemini',stream:geminiStream}};
 const SOON=['OpenAI','Claude','Local (Ollama)'];
 
-/* ============ MODES ============ */
+/* ============ MODES & PROMPT ============ */
 const MODES={
   general:'a helpful all-purpose assistant',
   game:'a friendly gaming buddy who gives tips, spots details on screen and never spoils the story unless asked',
   study:'a patient tutor who explains step by step and guides the user to the answer',
   work:'a sharp work assistant for documents, spreadsheets, code and email'};
 function systemPrompt(){
-  const L=n=>n==='vi'?'Vietnamese':'English',other=cfg.reply==='vi'?'English':'Vietnamese';
-  return `You are ${MODES[cfg.mode]}. ${cfg.ctx?`Context from the user: ${cfg.ctx}. `:''}The user may attach a screenshot of their screen with each message. Reply in ${L(cfg.reply)}. Keep answers to 1-3 short sentences unless asked for more. Plain text only, no markdown, no emoji, because the reply is read aloud. If the screenshot is black or unclear, say so.`+
+  const vi=cfg.reply==='vi',other=vi?'English':'Vietnamese';
+  return `You are ${MODES[cfg.mode]}. ${cfg.ctx?`Context from the user: ${cfg.ctx}. `:''}The user may attach a screenshot of their screen with each message. `+
+  `LANGUAGE RULE: always reply in ${vi?'Vietnamese (tiếng Việt)':'English'}, even if the screen, the game or the question is in another language; keep foreign words only for names and game terms. `+
+  `Keep answers to 1-3 short sentences unless asked for more. Plain text only, no markdown, no emoji, because the reply is read aloud. If the screenshot is black or unclear, say so.`+
   (cfg.bi?` After your answer write ||| and then a ${other} translation of it.`:'');
 }
+const langTag=()=>cfg.reply==='vi'?'\n\n(Hãy trả lời bằng tiếng Việt.)':'\n\n(Reply in English.)';
 
-/* ============ STATE (FSM) ============ */
+/* ============ STATE ============ */
 const S={state:'idle',turn:0,abort:null,history:[],stream:null,rec:null,frame:null,q:0,done:true,hands:false};
 function setState(s){
   S.state=s;document.body.dataset.state=s;$('stText').textContent=t('st_'+s);
-  // chế độ rảnh tay: về trạng thái rảnh thì tự nghe tiếp
   if(s==='idle'&&S.hands)setTimeout(()=>{if(S.hands&&S.state==='idle'&&!S.rec&&!dlg.open)startTalk()},700);
 }
 function toast(k,ms=4500){const e=$('toast');e.textContent=t(k);e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms)}
-function cancelAll(){S.turn++;try{S.abort&&S.abort.abort()}catch{};S.abort=null;speechSynthesis.cancel();if(S.rec){S.rec.onend=null;try{S.rec.abort()}catch{};S.rec=null}S.q=0;$('live').textContent=''}
+function cancelAll(){S.turn++;try{S.abort&&S.abort.abort()}catch{};S.abort=null;stopAudio();speechSynthesis.cancel();
+  if(S.rec){S.rec.onend=null;try{S.rec.abort()}catch{};S.rec=null}S.q=0;$('live').textContent=''}
 
 /* ============ LOG ============ */
 function add(role,text,cls){hideEmpty();const d=document.createElement('div');d.className='msg '+role+(cls?' '+cls:'');
@@ -229,34 +237,91 @@ async function toggleShare(){
 function endShare(notify){S.stream=null;vid.srcObject=null;$('thumb').style.display='none';updateShare();if(notify)toast('ended')}
 function grab(){
   if(!S.stream||!vid.videoWidth)return null;
-  const k=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight));
+  const k=Math.min(1,1024/Math.max(vid.videoWidth,vid.videoHeight));
   cv.width=Math.round(vid.videoWidth*k);cv.height=Math.round(vid.videoHeight*k);
   cv.getContext('2d').drawImage(vid,0,0,cv.width,cv.height);
-  const url=cv.toDataURL('image/jpeg',.7);const th=$('thumb');th.src=url;th.style.display='block';
+  const url=cv.toDataURL('image/jpeg',.6);const th=$('thumb');th.src=url;th.style.display='block';
   return url.split(',')[1];
 }
 
 /* ============ SPEECH OUT ============ */
-function fillVoices(){
-  const sel=$('f_voice'),lang=dlg.open?$('f_reply').value:cfg.reply;
-  sel.innerHTML='';sel.add(new Option(t('autoV'),''));
-  speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(lang)).forEach(v=>sel.add(new Option(v.name,v.voiceURI)));
-  sel.value=cfg.voice||'';
-}
+let actx=null,curSrc=null,ttsOK=0,ttsFail=false;
+const TQ={list:[],playing:false,gen:0,ctrl:new AbortController()};
+function ac(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx}
+addEventListener('pointerdown',()=>ac(),{once:true});
+
+function vList(){const lg=dlg.open?$('f_reply').value:cfg.reply;
+  return speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(lg))}
+function fillVoices(){const sel=$('f_voice'),l=vList();sel.innerHTML='';sel.add(new Option(t('autoV'),''));
+  l.forEach(v=>sel.add(new Option(v.name,v.voiceURI)));sel.value=cfg.voice||'';$('vInfo').textContent=t('vcount')+l.length}
 speechSynthesis.addEventListener('voiceschanged',fillVoices);
+function pickVoice(){const l=vList();return l.find(x=>x.voiceURI===cfg.voice)||l.slice().sort((a,b)=>/natural/i.test(b.name)-/natural/i.test(a.name))[0]}
+
+function browserSpeak(txt){return new Promise(res=>{
+  const v=pickVoice();
+  if(!v){if(!browserSpeak.w){browserSpeak.w=1;toast('e_novoice',10000)}return res()}
+  const u=new SpeechSynthesisUtterance(txt);u.voice=v;u.lang=v.lang;u.rate=cfg.rate;
+  u.onend=u.onerror=res;speechSynthesis.speak(u)})}
+
+async function ttsFetch(text,signal){
+  for(let k=ttsOK;k<TTS_MODELS.length;k++){
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODELS[k]}:generateContent`,{
+      method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],
+        speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:TTS_VOICE}}}}})});
+    if((r.status===404||r.status===400)&&k<TTS_MODELS.length-1)continue;
+    if(!r.ok)throw Error('tts '+r.status);
+    ttsOK=k;
+    const j=await r.json();
+    const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData||x.inline_data);
+    const d=p&&(p.inlineData||p.inline_data);if(!d)throw Error('no audio');
+    const mime=d.mimeType||d.mime_type||'';
+    const bin=atob(d.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    if(!mime||/L16|pcm/i.test(mime)){
+      const rate=+((/rate=(\d+)/.exec(mime)||[])[1])||24000;
+      const pcm=new Int16Array(u.buffer,0,u.length>>1),f=new Float32Array(pcm.length);
+      for(let i=0;i<pcm.length;i++)f[i]=pcm[i]/32768;
+      const b=ac().createBuffer(1,f.length,rate);b.copyToChannel(f,0);return b;
+    }
+    return await ac().decodeAudioData(u.buffer);
+  }
+  throw Error('no model');
+}
+
+function stopAudio(){
+  TQ.gen++;TQ.list=[];TQ.playing=false;
+  try{TQ.ctrl.abort()}catch{};TQ.ctrl=new AbortController();
+  try{curSrc&&curSrc.stop()}catch{};curSrc=null;
+}
+async function pump(){
+  if(TQ.playing)return;TQ.playing=true;const gen=TQ.gen;
+  while(TQ.list.length&&gen===TQ.gen){
+    const it=TQ.list.shift();let buf=null;
+    if(it.p){try{buf=await it.p}catch{}}
+    if(gen!==TQ.gen)return;
+    if(buf){
+      await new Promise(res=>{const s=ac().createBufferSource();s.buffer=buf;s.playbackRate.value=cfg.rate;
+        s.connect(ac().destination);curSrc=s;s.onended=res;s.start()});
+    }else{
+      if(it.p&&!ttsFail){ttsFail=true;toast('e_tts',8000)}
+      await browserSpeak(it.txt);
+    }
+    if(gen!==TQ.gen)return;
+    S.q=Math.max(0,S.q-1);
+  }
+  if(gen!==TQ.gen)return;
+  TQ.playing=false;
+  if(S.q===0&&S.done)setState('idle');
+}
 function speak(txt,id){
   if(!cfg.speak||id!==S.turn)return;
   const clean=txt.replace(/[*_`#>|]/g,'').replace(/\p{Extended_Pictographic}/gu,'').trim();if(!clean)return;
-  const lg=cfg.reply==='vi'?'vi-VN':'en-US',all=speechSynthesis.getVoices();
-  const v=all.find(x=>x.voiceURI===cfg.voice)||all.find(x=>x.lang.replace('_','-').toLowerCase().startsWith(lg.slice(0,2)));
-  if(!v&&all.length&&!speak.warned){speak.warned=1;toast('e_novoice',9000)}
-  const u=new SpeechSynthesisUtterance(clean);u.lang=lg;u.rate=cfg.rate;if(v)u.voice=v;
-  S.q++;setState('speaking');
-  u.onend=u.onerror=()=>{if(id!==S.turn)return;S.q=Math.max(0,S.q-1);if(S.q===0&&S.done)setState('idle')};
-  speechSynthesis.speak(u);
+  const it={txt:clean};
+  if(cfg.gtts&&cfg.key&&!ttsFail){it.p=ttsFetch(clean,TQ.ctrl.signal);it.p.catch(()=>{})}
+  TQ.list.push(it);S.q++;setState('speaking');pump();
 }
 
-/* ============ ASK (một lượt) ============ */
+/* ============ ASK ============ */
 async function ask(text,img){
   text=text.trim();if(!text)return;
   if(!cfg.key){S.hands=false;paintHands();setState('idle');openSettings();toast('e_nokey');return}
@@ -270,7 +335,7 @@ async function ask(text,img){
   let full='',spoken=0,main='';
   try{
     const prov=PROVIDERS[cfg.provider]||PROVIDERS.gemini;
-    for await(const ch of prov.stream(cfg,systemPrompt(),S.history,text,img,S.abort.signal)){
+    for await(const ch of prov.stream(cfg,systemPrompt(),S.history,text+langTag(),img,S.abort.signal)){
       clearTimeout(to);if(id!==S.turn)return;
       full+=ch;const p=full.split('|||');main=p[0].replace(/\|+$/,'');
       mEl.textContent=main.trim();tEl.textContent=(p[1]||'').trim();scroll();
@@ -289,12 +354,12 @@ async function ask(text,img){
   }
 }
 
-/* ============ SPEECH IN (giữ để nói + rảnh tay) ============ */
+/* ============ SPEECH IN ============ */
 function startTalk(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast('e_nostt');S.hands=false;paintHands();return}
   if(S.state==='listening')return;
-  cancelAll();S.frame=S.hands?null:grab();     // giữ nút: chụp ngay; rảnh tay: chụp khi bắt đầu có tiếng
+  cancelAll();S.frame=S.hands?null:grab();
   const id=S.turn,r=new SR();r.lang=cfg.stt;r.interimResults=true;r.continuous=!S.hands;
   let fin='',tmp='',bad=false;
   r.onresult=e=>{if(!S.frame)S.frame=grab();fin='';tmp='';for(const x of e.results){if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}$('live').textContent=fin+tmp};
@@ -310,7 +375,6 @@ ptt.addEventListener('pointerdown',e=>{ptt.setPointerCapture(e.pointerId);startT
 ptt.addEventListener('pointerup',stopTalk);ptt.addEventListener('pointercancel',stopTalk);
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)&&!$('dlg').open){e.preventDefault();startTalk()}});
 addEventListener('keyup',e=>{if(e.code==='Space')stopTalk()});
-
 function paintHands(){const b=$('handsBtn');b.textContent=t(S.hands?'handsOn':'hands');b.classList.toggle('on',S.hands)}
 $('handsBtn').onclick=()=>{
   S.hands=!S.hands;paintHands();
@@ -326,7 +390,8 @@ $('send').onclick=sendText;$('txt').addEventListener('keydown',e=>{if(e.key==='E
 const dlg=$('dlg');
 function openSettings(){
   $('f_key').value=cfg.key;$('f_model').value=cfg.model;$('f_mode').value=cfg.mode;$('f_ctx').value=cfg.ctx;
-  $('f_stt').value=cfg.stt;$('f_reply').value=cfg.reply;$('f_bi').checked=cfg.bi;$('f_speak').checked=cfg.speak;$('f_rate').value=cfg.rate;
+  $('f_stt').value=cfg.stt;$('f_reply').value=cfg.reply;$('f_bi').checked=cfg.bi;$('f_speak').checked=cfg.speak;
+  $('f_gtts').checked=cfg.gtts;$('f_rate').value=cfg.rate;
   const p=$('f_provider');p.innerHTML='';Object.entries(PROVIDERS).forEach(([k,v])=>p.add(new Option(v.label,k)));
   SOON.forEach(n=>{const o=new Option(n+' '+t('soon'),'');o.disabled=true;p.add(o)});p.value=cfg.provider;
   if(!dlg.open)dlg.showModal();
@@ -335,14 +400,14 @@ function openSettings(){
 $('f_reply').addEventListener('change',fillVoices);
 dlg.addEventListener('close',()=>{
   Object.assign(cfg,{key:$('f_key').value.trim(),provider:$('f_provider').value||'gemini',model:$('f_model').value.trim()||DEFAULTS.model,mode:$('f_mode').value,ctx:$('f_ctx').value.trim(),
-    stt:$('f_stt').value,reply:$('f_reply').value,bi:$('f_bi').checked,speak:$('f_speak').checked,rate:+$('f_rate').value,voice:$('f_voice').value});
-  save();updateSteps();
+    stt:$('f_stt').value,reply:$('f_reply').value,bi:$('f_bi').checked,speak:$('f_speak').checked,gtts:$('f_gtts').checked,rate:+$('f_rate').value,voice:$('f_voice').value});
+  ttsFail=false;browserSpeak.w=0;save();updateSteps();
   if(S.hands&&S.state==='idle')startTalk();
 });
 $('vTest').onclick=()=>{
-  cfg.reply=$('f_reply').value;cfg.voice=$('f_voice').value;cfg.rate=+$('f_rate').value;cfg.speak=true;
-  cancelAll();S.done=true;
-  speak(cfg.reply==='vi'?'Xin chào, bạn nghe rõ mình không?':'Hello, can you hear me?',S.turn);
+  cfg.reply=$('f_reply').value;cfg.voice=$('f_voice').value;cfg.rate=+$('f_rate').value;cfg.gtts=$('f_gtts').checked;cfg.speak=true;
+  ttsFail=false;browserSpeak.w=0;cancelAll();S.done=true;
+  speak(cfg.reply==='vi'?'Xin chào, bạn nghe rõ mình nói tiếng Việt không?':'Hello, can you hear me?',S.turn);
 };
 $('clrHist').onclick=()=>{cancelAll();S.history=[];setState('idle');$('log').querySelectorAll('.msg').forEach(m=>m.remove());$('empty').style.display='';dlg.close()};
 $('clrKey').onclick=()=>{cfg.key='';$('f_key').value='';save();updateSteps()};
@@ -352,7 +417,7 @@ $('shareBtn').onclick=toggleShare;
 function updateSteps(){$('s1').classList.toggle('done',!!cfg.key)}
 
 /* ============ INIT ============ */
-document.title=APP_NAME;$('appName').textContent=APP_NAME;
+document.title=APP_NAME;$('appName').textContent=APP_NAME;$('ver').textContent=APP_VER;
 applyI18n();
 if(!navigator.mediaDevices?.getDisplayMedia)setTimeout(()=>toast('e_nodisp'),600);
 </script>
