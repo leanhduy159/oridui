@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>ScreenBuddy</title>
+<title>Oridui</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
@@ -127,7 +127,7 @@ dialog a{color:var(--ink)}
 
 <script>
 /* ============ CONFIG ============ */
-const APP_NAME='ScreenBuddy', APP_VER='v1.3';
+const APP_NAME='Oridui', APP_VER='v1.4';
 const LS='screenbuddy:';
 const DEFAULTS={key:'',provider:'gemini',model:'gemini-3.5-flash-lite',mode:'general',ctx:'',ui:'vi',stt:'vi-VN',reply:'vi',bi:false,speak:true,gtts:true,rate:1,voice:''};
 const TTS_MODELS=['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
@@ -420,6 +420,124 @@ function updateSteps(){$('s1').classList.toggle('done',!!cfg.key)}
 document.title=APP_NAME;$('appName').textContent=APP_NAME;$('ver').textContent=APP_VER;
 applyI18n();
 if(!navigator.mediaDevices?.getDisplayMedia)setTimeout(()=>toast('e_nodisp'),600);
+</script>
+<style>
+/* ===== OVERLAY: giao diện mới ===== */
+:root{--bg:#0a1310;--card:#14211c;--ink:#eaf3ee;--mute:#8fa79b;--line:#243630;--acc:#c8f545;--ok:#3ddc97;--bad:#ff5d4d;color-scheme:dark}
+body{background:radial-gradient(900px 500px at 15% -5%,#1a3a2e 0,transparent 65%),radial-gradient(700px 400px at 100% 100%,#2a3a12 0,transparent 60%),var(--bg);background-attachment:fixed}
+#app{background:transparent}
+header h1{font-size:20px;letter-spacing:-.02em}
+#appName::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--acc);margin-right:8px;box-shadow:0 0 14px var(--acc)}
+.bar{margin:0 14px 10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+#shareBtn,#bigShare{background:var(--acc);color:#10200a;border-color:var(--acc);font-weight:700;border-radius:99px}
+.msg.me{background:var(--acc);color:#10200a}
+.msg.ai{font-size:16px}
+#empty{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px}
+#empty h2{font-size:22px}
+#empty ol{counter-reset:n}
+#empty li{counter-increment:n;gap:12px;font-weight:500}
+#empty li::before{content:counter(n);width:28px;height:28px;border:0;background:var(--line);color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:14px;border-radius:50%;flex:none}
+#empty li.done::before{content:"✓";background:var(--ok);color:#06210f}
+.cta{display:inline-block;margin-top:14px;padding:11px 18px;border-radius:99px;background:var(--acc);color:#10200a;font-weight:700;text-decoration:none}
+footer{gap:8px}
+#ptt{order:1;height:72px;border-radius:36px;font-size:17px;background:var(--acc);color:#10200a;box-shadow:0 8px 28px -8px var(--acc)}
+#ptt::before{content:"🎙";margin-right:8px}
+[data-state=listening] #ptt{animation:ring 1.2s infinite}
+@keyframes ring{50%{box-shadow:0 0 0 16px #ff5d4d33}}
+#handsBtn{order:2;width:auto;align-self:center;border-radius:99px;padding:6px 16px;font-size:13px}
+.row{order:3}
+.row input{border-radius:99px;padding:12px 16px}
+#send{border-radius:99px}
+.foot2{order:4;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+.foot2 label{flex-direction:row;align-items:center;gap:6px;font-size:13px}
+.foot2 a{color:var(--acc);font-weight:500;text-decoration:none;border-bottom:1px dashed var(--acc)}
+#aiPick{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+#stage{display:none;position:relative;margin:14px 0 14px 14px;border-radius:22px;overflow:hidden;background:#050a08;border:1px solid var(--line);flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#pv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+#stage.on #pv{display:block}
+#phint{max-width:440px;font-size:22px;font-weight:700;line-height:1.35}
+#bigShare{padding:14px 26px;font-size:17px}
+#stage.on #phint,#stage.on #bigShare{display:none}
+.sbadge{display:none;position:absolute;top:14px;left:14px;z-index:2;background:var(--bad);color:#fff;padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700}
+#stage.on .sbadge{display:block}
+@media(min-width:1000px){
+  #app{max-width:1800px;max-height:none;height:100dvh;border:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(390px,26vw,520px);grid-template-rows:auto auto minmax(0,1fr) auto}
+  #stage{display:flex;grid-column:1;grid-row:1/-1}
+  #app>*:not(#stage){grid-column:2}
+  #toast{left:auto;right:14px;width:min(420px,calc(100% - 28px))}
+}
+</style>
+<script>
+/* ===== OVERLAY: thành phần mới ===== */
+Object.assign(I.vi,{ai:'AI',getApi:'🔑 Lấy API key miễn phí',stageHint:'Chia sẻ màn hình để Oridui nhìn thấy những gì bạn đang xem',live:'ĐANG XEM'});
+Object.assign(I.en,{ai:'AI',getApi:'🔑 Get a free API key',stageHint:'Share your screen so Oridui can see what you see',live:'LIVE'});
+
+/* khung xem trực tiếp (hiện ở màn hình rộng) */
+const stage=document.createElement('section');stage.id='stage';
+stage.innerHTML='<div class="sbadge" data-i18n="live"></div><video id="pv" muted playsinline autoplay></video><div id="phint" data-i18n="stageHint"></div><button class="btn" id="bigShare" data-i18n="share"></button>';
+$('app').prepend(stage);
+$('bigShare').onclick=toggleShare;
+const _us=updateShare;
+updateShare=function(){
+  _us();const pv=$('pv');
+  if(pv.srcObject!==S.stream){pv.srcObject=S.stream||null;if(S.stream)pv.play&&pv.play().catch(()=>{})}
+  stage.classList.toggle('on',!!S.stream);
+};
+
+/* nút lấy key ở thẻ hướng dẫn */
+const cta=document.createElement('a');cta.className='cta';cta.href='https://aistudio.google.com/apikey';
+cta.target='_blank';cta.rel='noopener';cta.dataset.i18n='getApi';
+$('empty').querySelector('ol').after(cta);
+
+/* hàng dưới cùng: chọn AI + link lấy key */
+const f2=document.createElement('div');f2.className='foot2';
+f2.innerHTML='<label><span data-i18n="ai"></span><select id="aiPick"></select></label><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-i18n="getApi"></a>';
+$('ptt').after(f2);
+const ap=$('aiPick');
+Object.entries(PROVIDERS).forEach(([k,v])=>ap.add(new Option(v.label,k)));
+SOON.forEach(n=>{const o=new Option(n+' '+t('soon'),'');o.disabled=true;ap.add(o)});
+ap.value=cfg.provider;
+ap.onchange=()=>{if(ap.value){cfg.provider=ap.value;save()}};
+dlg.addEventListener('close',()=>{ap.value=cfg.provider});
+
+applyI18n();updateShare();
+</script>
+<style>
+/* ===== OVERLAY 2: 3 cột trên màn hình rộng (hiện đủ cả Cài đặt) ===== */
+#side form{padding:16px;display:flex;flex-direction:column;gap:12px}
+#side h2{margin:0;font-size:18px}
+#side input[type=password],#side input[type=text],#side select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px}
+#side a{color:var(--acc)}
+#side button[value=ok]{display:none}
+@media(min-width:1500px){
+  #app{grid-template-columns:minmax(0,1fr) clamp(380px,24vw,470px) clamp(310px,19vw,380px)}
+  #app>#side{grid-column:3!important;grid-row:1/-1;overflow:auto;min-height:0;margin:14px 14px 14px 0;background:var(--card);border:1px solid var(--line);border-radius:22px}
+}
+</style>
+<script>
+const wide=matchMedia('(min-width:1500px)');
+const side=document.createElement('aside');side.id='side';
+const _os=openSettings;
+openSettings=function(){
+  if(!wide.matches)return _os();
+  _os();if(dlg.open)dlg.close();          // chỉ để điền dữ liệu vào form
+  if(!cfg.key)$('f_key').focus();
+};
+function layout(){
+  const form=dlg.querySelector('form')||side.querySelector('form');
+  if(wide.matches){
+    if(dlg.open)dlg.close();
+    $('app').append(side);side.append(form);
+    $('setBtn').style.display='none';
+    _os();if(dlg.open)dlg.close();
+  }else{
+    dlg.append(form);side.remove();
+    $('setBtn').style.display='';
+  }
+}
+side.addEventListener('change',()=>{dlg.dispatchEvent(new Event('close'));fillVoices()});
+wide.addEventListener('change',layout);
+layout();
 </script>
 </body>
 </html>
