@@ -539,5 +539,15 @@ side.addEventListener('change',()=>{dlg.dispatchEvent(new Event('close'));fillVo
 wide.addEventListener('change',layout);
 layout();
 </script>
+<script>
+/* ===== PATCH: không có ảnh thì AI không được "đoán" màn hình ===== */
+const _gs=PROVIDERS.gemini.stream;
+PROVIDERS.gemini.stream=function(c,sys,hist,text,img,signal){
+  if(!img){
+    text+='\n\n[SYSTEM NOTE: No screenshot is attached to this message, so the screen is NOT visible right now. Earlier screenshots are outdated. Do not describe the current screen from memory. If the user asks about the screen, say clearly that you cannot see it and ask them to share their screen.]';
+  }
+  return _gs(c,sys,hist,text,img,signal);
+};
+</script>
 </body>
 </html>
