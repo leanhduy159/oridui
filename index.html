@@ -549,5 +549,25 @@ PROVIDERS.gemini.stream=function(c,sys,hist,text,img,signal){
   return _gs(c,sys,hist,text,img,signal);
 };
 </script>
+<style>
+/* ===== GIAO DIỆN XANH DƯƠNG + TRẮNG ===== */
+:root{--bg:#f3f7ff;--card:#ffffff;--ink:#0f1f3d;--mute:#5b6b86;--line:#d3def2;--acc:#2563eb;--ok:#0284c7;--bad:#e5484d;color-scheme:light}
+body{background:radial-gradient(900px 500px at 15% -5%,#d9e6ff 0,transparent 65%),radial-gradient(700px 400px at 100% 100%,#e3efff 0,transparent 60%),#f3f7ff;background-attachment:fixed}
+#appName{color:var(--acc);font-weight:800}
+#appName::before{box-shadow:0 0 12px color-mix(in srgb,var(--acc) 55%,transparent)}
+.bar,#empty,.msg.ai{box-shadow:0 4px 18px -10px rgba(37,99,235,.35)}
+.msg.me,#shareBtn,#bigShare,#ptt,.cta{background:var(--acc);color:#fff}
+#shareBtn,#bigShare{border-color:var(--acc)}
+#ptt{box-shadow:0 10px 28px -10px var(--acc)}
+#empty li.done::before{background:var(--acc);color:#fff}
+.btn.ghost{color:var(--ink);border-color:var(--line)}
+.foot2 a,#side a,dialog a{color:var(--acc);border-color:var(--acc)}
+input[type=checkbox],input[type=range]{accent-color:var(--acc)}
+input:focus,select:focus{border-color:var(--acc)!important;outline:2px solid color-mix(in srgb,var(--acc) 35%,transparent);outline-offset:0}
+#stage{background:#0b1220;border-color:var(--line)}
+#stage #phint{color:#eaf1ff}
+.sbadge{background:var(--bad);color:#fff}
+dialog::backdrop{background:#0f1f3d66}
+</style>
 </body>
 </html>
